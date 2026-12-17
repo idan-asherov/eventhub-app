@@ -55,3 +55,7 @@ def test_admin_shows_attendees(client, monkeypatch):
     r = client.get("/admin")
     assert r.status_code == 200
     assert "d@example.com" in r.get_data(as_text=True)
+
+
+def test_health_does_not_need_api(client):
+    assert client.get("/health").get_json() == {"status": "ok"}
