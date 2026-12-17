@@ -1,11 +1,18 @@
 from flask import Flask, jsonify
+from pymongo import MongoClient
 
 from config import load_config
+from events import bp as events_bp
 
 
-def create_app(config=None):
+def create_app(config=None, db=None):
     app = Flask(__name__)
     app.config.update(config or load_config())
+    if db is None:
+        client = MongoClient(app.config["MONGO_URI"], serverSelectionTimeoutMS=3000)
+        db = client[app.config["MONGO_DB"]]
+    app.db = db
+    app.register_blueprint(events_bp)
 
     @app.get("/health")
     def health():
