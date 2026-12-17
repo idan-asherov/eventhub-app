@@ -3,6 +3,7 @@ from pymongo import MongoClient
 
 from config import load_config
 from events import bp as events_bp
+from registrations import bp as registrations_bp
 
 
 def create_app(config=None, db=None):
@@ -13,6 +14,7 @@ def create_app(config=None, db=None):
         db = client[app.config["MONGO_DB"]]
     app.db = db
     app.register_blueprint(events_bp)
+    app.register_blueprint(registrations_bp)
 
     @app.get("/health")
     def health():
