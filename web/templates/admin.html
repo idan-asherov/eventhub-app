@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}ניהול{% endblock %}
+{% block content %}
+<h1>ניהול אירועים</h1>
+{% if message %}<p class="ok">{{ message }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<h2>אירוע חדש</h2>
+<form method="post">
+  <label>כותרת <input name="title" required></label>
+  <label>תאריך ושעה <input name="date" type="datetime-local" required></label>
+  <label>מקום <input name="location" required></label>
+  <label>תיאור <textarea name="description"></textarea></label>
+  <button type="submit">יצירה</button>
+</form>
+<h2>נרשמים לפי אירוע</h2>
+{% for e in events %}
+<article class="card">
+  <h3>{{ e.title }} ({{ e.attendees|length }})</h3>
+  <ul>
+    {% for a in e.attendees %}<li>{{ a.name }} - {{ a.email }}</li>{% else %}<li>אין נרשמים עדיין</li>{% endfor %}
+  </ul>
+</article>
+{% endfor %}
+{% endblock %}

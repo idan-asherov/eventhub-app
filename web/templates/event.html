@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }}{% endblock %}
+{% block content %}
+<h1>{{ event.title }}</h1>
+<p>{{ event.date }} · {{ event.location }}</p>
+{% if event.description %}<p>{{ event.description }}</p>{% endif %}
+{% if message %}<p class="ok">{{ message }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<h2>הרשמה</h2>
+<form method="post">
+  <label>שם <input name="name" required></label>
+  <label>אימייל <input name="email" type="email" required></label>
+  <button type="submit">להרשמה</button>
+</form>
+{% endblock %}
