@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>אירועים קרובים</h1>
+{% for e in events %}
+<article class="card">
+  <h2><a href="{{ url_for('event_page', event_id=e.id) }}">{{ e.title }}</a></h2>
+  <p>{{ e.date }} · {{ e.location }}</p>
+</article>
+{% else %}
+<p>אין אירועים כרגע.</p>
+{% endfor %}
+{% endblock %}
