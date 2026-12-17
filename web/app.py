@@ -49,4 +49,8 @@ def create_app(config=None):
             event["attendees"] = api_client.attendees(event["id"])
         return render_template("admin.html", events=events, message=message, error=error)
 
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
     return app
