@@ -56,3 +56,9 @@ variable "root_volume_size" {
   type        = number
   default     = 20
 }
+
+variable "backup_bucket_name" {
+  description = "Globally unique S3 bucket name for MongoDB backups"
+  type        = string
+  default     = "eventhub-backups-538379554611"
+}
