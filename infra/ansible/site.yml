@@ -1,0 +1,16 @@
+---
+- name: Base setup on all servers
+  hosts: all
+  roles:
+    - base
+
+- name: Jenkins server
+  hosts: jenkins
+  roles:
+    - docker
+    - jenkins
+
+- name: k3s server
+  hosts: k3s
+  roles:
+    - k3s
