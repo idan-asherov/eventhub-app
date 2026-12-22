@@ -11,7 +11,10 @@ def create_app(config=None):
 
     @app.errorhandler(requests.RequestException)
     def api_unavailable(_error):
-        return render_template("error.html", message="השירות אינו זמין כרגע. נסו שוב בעוד רגע."), 502
+        return (
+            render_template("error.html", message="השירות אינו זמין כרגע. נסו שוב בעוד רגע."),
+            502,
+        )
 
     @app.get("/")
     def index():
