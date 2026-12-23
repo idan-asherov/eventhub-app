@@ -47,5 +47,8 @@ def attendees(event_id):
         return jsonify(error="event not found"), 404
     docs = current_app.db.registrations.find({"event_id": event["_id"]}).sort("registered_at", 1)
     return jsonify(
-        [{"name": d["name"], "email": d["email"], "registered_at": d["registered_at"]} for d in docs]
+        [
+            {"name": d["name"], "email": d["email"], "registered_at": d["registered_at"]}
+            for d in docs
+        ]
     )

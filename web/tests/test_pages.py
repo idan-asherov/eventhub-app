@@ -2,7 +2,13 @@ import requests
 
 import api_client
 
-EVENT = {"id": "1", "title": "Meetup", "date": "2027-01-20T18:00", "location": "TLV", "description": ""}
+EVENT = {
+    "id": "1",
+    "title": "Meetup",
+    "date": "2027-01-20T18:00",
+    "location": "TLV",
+    "description": "",
+}
 FORM = {"name": "Dana", "email": "d@example.com"}
 
 
@@ -51,7 +57,8 @@ def test_api_down_returns_502(client, monkeypatch):
 
 def test_admin_shows_attendees(client, monkeypatch):
     monkeypatch.setattr(api_client, "list_events", lambda: [dict(EVENT)])
-    monkeypatch.setattr(api_client, "attendees", lambda event_id: [{"name": "Dana", "email": "d@example.com"}])
+    fake_attendees = [{"name": "Dana", "email": "d@example.com"}]
+    monkeypatch.setattr(api_client, "attendees", lambda event_id: fake_attendees)
     r = client.get("/admin")
     assert r.status_code == 200
     assert "d@example.com" in r.get_data(as_text=True)
