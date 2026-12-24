@@ -9,6 +9,7 @@ pipeline {
         PY_IMAGE = 'python:3.12-slim'
         AWS_REGION = 'eu-central-1'
         REGISTRY = '538379554611.dkr.ecr.eu-central-1.amazonaws.com'
+        GITOPS_REPO = 'idan-asherov/eventhub-gitops'
     }
     stages {
         stage('Lint') {
@@ -49,6 +50,39 @@ pipeline {
             }
             post {
                 always { sh 'docker logout $REGISTRY || true' }
+            }
+        }
+        stage('Update GitOps') {
+            when { expression { env.GIT_BRANCH == 'origin/main' } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-gitops',
+                        usernameVariable: 'GH_USER',
+                        passwordVariable: 'GH_TOKEN')]) {
+                    sh '''
+                        set -e
+                        SHORT=$(echo $GIT_COMMIT | cut -c1-7)
+                        BRANCH="ci/tag-$SHORT"
+                        WORK=$(mktemp -d)
+                        trap 'rm -rf "$WORK"' EXIT
+                        git clone "https://$GH_USER:$GH_TOKEN@github.com/$GITOPS_REPO.git" "$WORK"
+                        cd "$WORK"
+                        git config user.name "jenkins-ci"
+                        git config user.email "jenkins-ci@users.noreply.github.com"
+                        git switch -c "$BRANCH"
+                        printf 'API_TAG=%s\\nWEB_TAG=%s\\n' "$GIT_COMMIT" "$GIT_COMMIT" > k8s/images.env
+                        if git diff --quiet; then
+                            echo "Tags already up to date, nothing to do"
+                            exit 0
+                        fi
+                        git commit -am "ci: deploy $SHORT"
+                        git push origin "$BRANCH"
+                        curl -sf -X POST \
+                            -H "Authorization: Bearer $GH_TOKEN" \
+                            -H "Accept: application/vnd.github+json" \
+                            "https://api.github.com/repos/$GITOPS_REPO/pulls" \
+                            -d "{\\"title\\":\\"ci: deploy $SHORT\\",\\"head\\":\\"$BRANCH\\",\\"base\\":\\"main\\",\\"body\\":\\"Automatic image tag update from Jenkins build $BUILD_NUMBER\\"}"
+                    '''
+                }
             }
         }
     }
