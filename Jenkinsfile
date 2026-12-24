@@ -7,6 +7,7 @@ pipeline {
     }
     environment {
         PY_IMAGE = 'python:3.12-slim'
+        AWS_REGION = 'eu-central-1'
         REGISTRY = '538379554611.dkr.ecr.eu-central-1.amazonaws.com'
     }
     stages {
@@ -29,6 +30,25 @@ pipeline {
             steps {
                 sh 'docker build -t $REGISTRY/eventhub-api:$GIT_COMMIT api'
                 sh 'docker build -t $REGISTRY/eventhub-web:$GIT_COMMIT web'
+            }
+        }
+        stage('Push to ECR') {
+            when { expression { env.GIT_BRANCH == 'origin/main' } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'aws-ecr-ci',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
+                    sh '''
+                        docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+                            amazon/aws-cli ecr get-login-password --region $AWS_REGION \
+                            | docker login --username AWS --password-stdin $REGISTRY
+                    '''
+                }
+                sh 'docker push $REGISTRY/eventhub-api:$GIT_COMMIT'
+                sh 'docker push $REGISTRY/eventhub-web:$GIT_COMMIT'
+            }
+            post {
+                always { sh 'docker logout $REGISTRY || true' }
             }
         }
     }
