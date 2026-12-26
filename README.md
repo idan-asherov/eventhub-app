@@ -4,7 +4,7 @@
 
 מערכת רישום לאירועים: אתר (Flask), API (Flask + MongoDB) ומסד נתונים, כולם בקונטיינרים.
 
-> סטטוס: שלב 1 הושלם (אפליקציה וקונטיינרים). שאר הסעיפים (AWS, pipeline, Kubernetes) יתווספו עם כל שלב.
+> סטטוס: שלבים 1 עד 3 הושלמו (אפליקציה, תשתית, CI וגיבוי). Kubernetes ו-ArgoCD יתווספו בשלב 4.
 
 ## ארכיטקטורה
 
@@ -72,7 +72,7 @@
     pip install -r requirements-dev.txt
     python -m pytest
 
-אותו דבר בתיקיית `web`.
+אותו דבר בתיקיית `web`. בדיקות סקריפט הגיבוי רצות מהשורש עם `python -m pytest scripts` (דורש רק `pytest`).
 
 ## הערות והחלטות
 
@@ -132,9 +132,56 @@
 
 לכן שרתים מורצים רק בזמן עבודה, ו-`terraform destroy` מבוצע בסוף כל מפגש. אם נשארים דלוקים 24/7, העלות כ-50 דולר לחודש. העלות בפועל תתועד כאן אחרי ההרצה המלאה.
 
+## CI: ה-pipeline
+
+ה-pipeline מוגדר ב-`Jenkinsfile` בשורש המאגר ורץ ב-Jenkins. הוא בודק את `main` כל כשתי דקות (`pollSCM`), כי GitHub אינו יכול לפנות ל-Jenkins פרטי.
+
+| שלב | מה הוא עושה | מתי רץ |
+| --- | --- | --- |
+| `Lint` | `flake8` על `api`, `web` ו-`scripts` | תמיד |
+| `Test api` | `pytest` של ה-API | תמיד |
+| `Test web` | `pytest` של האתר | תמיד |
+| `Test backup` | `pytest` של סקריפט הגיבוי | תמיד |
+| `Build images` | `docker build` לשני השירותים, עם תג לפי ה-commit SHA המלא (לא `latest`) | תמיד |
+| `Push to ECR` | כניסה ל-ECR ו-`docker push` | רק מ-`main` |
+| `Update GitOps` | פותח PR ב-`eventhub-gitops` שמעדכן את `k8s/images.env` לתג החדש | רק מ-`main` |
+
+הבדיקות רצות בקונטיינר זמני של `python:3.12-slim`, דרך `scripts/ci-run.sh`. הסקריפט מעתיק אליו את הקוד עם `docker cp` (ולא עם חיבור תיקיות, כי Jenkins עצמו רץ בקונטיינר) ומחזיר את קוד היציאה של הבדיקה. התגים ב-ECR הם `IMMUTABLE`, ולכן כל commit מקבל תמונה חדשה ואי אפשר לדרוס תמונה קיימת.
+
+עדכון ה-GitOps נעשה דרך PR ולא ישירות ל-`main`: ההגנה על `main` ב-`eventhub-gitops` נשארת במקומה, ואדם ממזג כל שינוי פריסה.
+
+## סודות ו-Credentials
+
+כל הסודות נשמרים רק ב-Jenkins (`Manage Jenkins` ואז `Credentials`), ולעולם לא בקוד, בגיט או בקובץ `.env`. ב-`Jenkinsfile` מופיעים השמות בלבד, ו-Jenkins מסתיר את הערכים בפלט.
+
+| ID | סוג | תוכן | הרשאות |
+| --- | --- | --- | --- |
+| `aws-ecr-ci` | Username with password | Access key (שם משתמש) ו-Secret (סיסמה) של משתמש ה-IAM `eventhub-ci` | דחיפה ל-ECR בלבד (`infra/terraform/iam_ci.tf`) |
+| `github-gitops` | Username with password | שם משתמש GitHub וטוקן fine-grained | `Contents` ו-`Pull requests` (קריאה וכתיבה) על `eventhub-gitops` בלבד |
+
+בסוף הפרויקט מוחקים את מפתח ה-IAM ואת הטוקן.
+
+## גיבוי
+
+הסקריפט `scripts/backup.py` מוציא גיבוי של MongoDB, מעלה אותו ל-S3 בשם עם תאריך (`eventhub-YYYYmmdd-HHMMSS.archive.gz`) ושומר רק את ה-`KEEP` האחרונים (ברירת מחדל 7). פקודת הגיבוי עצמה מוגדרת במשתנה `DUMP_CMD`, כדי שאותו קוד יעבוד מול קונטיינר מקומי וגם מול Kubernetes.
+
+| משתנה | משמעות | חובה |
+| --- | --- | --- |
+| `DUMP_CMD` | פקודה שכותבת ל-stdout ארכיון דחוס, למשל `mongodump --archive --gzip` | כן |
+| `BACKUP_BUCKET` | שם ה-bucket ב-S3 | כן |
+| `KEEP` | כמה גיבויים לשמור | לא, ברירת מחדל 7 |
+
+הרשאות AWS נלקחות מהשרשרת הרגילה של `boto3` (משתני סביבה או `AWS_PROFILE`). הרצה מקומית:
+
+    AWS_PROFILE=eventhub \
+    BACKUP_BUCKET=eventhub-backups-<account-id> \
+    DUMP_CMD="docker exec eventhub-mongo-1 mongodump --db eventhub --archive --gzip" \
+    python3 scripts/backup.py
+
+ה-bucket מוגדר עם גרסאות (versioning). מחיקת גיבוי ישן יוצרת סימן מחיקה והקובץ נעלם מהרשימה, אבל הגרסה הישנה נשארת מאחורי הקלעים ועולה סנטים בודדים.
+
 ## יושלם בשלבים הבאים
 
-- ה-pipeline שלב אחרי שלב
 - Kubernetes ו-ArgoCD
 - עלות AWS בפועל (אחרי ההרצה המלאה)
 
