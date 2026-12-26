@@ -14,7 +14,7 @@ pipeline {
     stages {
         stage('Lint') {
             steps {
-                sh 'scripts/ci-run.sh $PY_IMAGE . "pip install -q flake8 && flake8 api web"'
+                sh 'scripts/ci-run.sh $PY_IMAGE . "pip install -q flake8 && flake8 api web scripts"'
             }
         }
         stage('Test api') {
@@ -25,6 +25,11 @@ pipeline {
         stage('Test web') {
             steps {
                 sh 'scripts/ci-run.sh $PY_IMAGE web "pip install -q -r requirements-dev.txt && python -m pytest -q"'
+            }
+        }
+        stage('Test backup') {
+            steps {
+                sh 'scripts/ci-run.sh $PY_IMAGE scripts "pip install -q pytest && python -m pytest -q"'
             }
         }
         stage('Build images') {
