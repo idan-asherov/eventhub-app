@@ -70,6 +70,12 @@ pipeline {
                         WORK=$(mktemp -d)
                         trap 'rm -rf "$WORK"' EXIT
                         git clone "https://$GH_USER:$GH_TOKEN@github.com/$GITOPS_REPO.git" "$WORK"
+                        OLD=$(grep '^API_TAG=' "$WORK/k8s/images.env" | cut -d= -f2 || true)
+                        if [ -n "$OLD" ] && git cat-file -e "$OLD^{commit}" 2>/dev/null \
+                                && git diff --quiet "$OLD" "$GIT_COMMIT" -- api web; then
+                            echo "No change in api or web since $OLD, skipping GitOps update"
+                            exit 0
+                        fi
                         cd "$WORK"
                         git config user.name "jenkins-ci"
                         git config user.email "jenkins-ci@users.noreply.github.com"
@@ -81,11 +87,34 @@ pipeline {
                         fi
                         git commit -am "ci: deploy $SHORT"
                         git push origin "$BRANCH"
-                        curl -sf -X POST \
+                        RESP=$(curl -sf -X POST \
                             -H "Authorization: Bearer $GH_TOKEN" \
                             -H "Accept: application/vnd.github+json" \
                             "https://api.github.com/repos/$GITOPS_REPO/pulls" \
-                            -d "{\\"title\\":\\"ci: deploy $SHORT\\",\\"head\\":\\"$BRANCH\\",\\"base\\":\\"main\\",\\"body\\":\\"Automatic image tag update from Jenkins build $BUILD_NUMBER\\"}"
+                            -d "{\\"title\\":\\"ci: deploy $SHORT\\",\\"head\\":\\"$BRANCH\\",\\"base\\":\\"main\\",\\"body\\":\\"Automatic image tag update from Jenkins build $BUILD_NUMBER\\"}")
+                        NUM=$(echo "$RESP" | grep -m1 '"number":' | tr -dc '0-9')
+                        echo "Opened gitops PR number $NUM"
+                        MERGED=no
+                        for i in 1 2 3 4 5; do
+                            CODE=$(curl -s -o /dev/null -w '%{http_code}' -X PUT \
+                                -H "Authorization: Bearer $GH_TOKEN" \
+                                -H "Accept: application/vnd.github+json" \
+                                "https://api.github.com/repos/$GITOPS_REPO/pulls/$NUM/merge" \
+                                -d '{"merge_method":"merge"}')
+                            echo "Merge attempt $i: HTTP $CODE"
+                            if [ "$CODE" = "200" ]; then
+                                MERGED=yes
+                                break
+                            fi
+                            sleep 5
+                        done
+                        if [ "$MERGED" != "yes" ]; then
+                            echo "Auto-merge failed, PR number $NUM stays open"
+                            exit 1
+                        fi
+                        curl -s -o /dev/null -X DELETE \
+                            -H "Authorization: Bearer $GH_TOKEN" \
+                            "https://api.github.com/repos/$GITOPS_REPO/git/refs/heads/$BRANCH" || true
                     '''
                 }
             }
