@@ -74,6 +74,8 @@
 
 אותו דבר בתיקיית `web`. בדיקות סקריפט הגיבוי רצות מהשורש עם `python -m pytest scripts` (דורש רק `pytest`).
 
+כל הבדיקות רצות גם אוטומטית ב-`GitHub Actions` על כל Pull Request ועל כל מיזוג ל-`main` (ראו הסעיף על ה-CI).
+
 ## הערות והחלטות
 
 - גרסת המסד היא `mongo:4.4`, כי שרת הפיתוח אינו תומך בהוראות AVX שנדרשות מ-MongoDB 5 ומעלה. הגרסה נשמרת זהה בכל הסביבות.
@@ -134,7 +136,19 @@
 
 ## CI: ה-pipeline
 
-ה-pipeline מוגדר ב-`Jenkinsfile` בשורש המאגר ורץ ב-Jenkins. הוא בודק את `main` כל כשתי דקות (`pollSCM`), כי GitHub אינו יכול לפנות ל-Jenkins פרטי.
+ה-CI מורכב משני כלים שעובדים יחד. `GitHub Actions` בודק כל שינוי לפני המיזוג, ו-Jenkins בונה, דוחף ומעדכן את הפריסה אחרי שהשינוי נכנס ל-`main`. הבדיקות מוגדרות בשני הכלים.
+
+### מי רץ ומתי
+
+| אירוע | כלי | מה רץ |
+| --- | --- | --- |
+| פתיחה או עדכון של Pull Request | `GitHub Actions` (`.github/workflows/ci.yml`) | בדיקות בלבד: `Lint`, `Test api`, `Test web`, `Test backup` |
+| מיזוג ל-`main` | `GitHub Actions` | אותן בדיקות |
+| מיזוג ל-`main` | Jenkins (`Jenkinsfile`) | הכול: בדיקות, בנייה, דחיפה ל-ECR ועדכון GitOps |
+
+Jenkins בודק את `main` כל כשתי דקות (`pollSCM`), כי GitHub אינו יכול לפנות ל-Jenkins פרטי. הוא עוקב רק אחרי `main`: ניסוי הראה שבעבודת Pipeline רגילה `pollSCM` עוקב אחרי הענף האחרון שנבנה ולא מזהה ענפים חדשים, ולכן הבדיקות על Pull Request רצות ב-`GitHub Actions`.
+
+### השלבים ב-Jenkins
 
 | שלב | מה הוא עושה | מתי רץ |
 | --- | --- | --- |
@@ -144,11 +158,19 @@
 | `Test backup` | `pytest` של סקריפט הגיבוי | תמיד |
 | `Build images` | `docker build` לשני השירותים, עם תג לפי ה-commit SHA המלא (לא `latest`) | תמיד |
 | `Push to ECR` | כניסה ל-ECR ו-`docker push` | רק מ-`main` |
-| `Update GitOps` | פותח PR ב-`eventhub-gitops` שמעדכן את `k8s/images.env` לתג החדש | רק מ-`main` |
+| `Update GitOps` | מעדכן את תג התמונה ב-`eventhub-gitops` (הפירוט למטה) | רק מ-`main` |
 
 הבדיקות רצות בקונטיינר זמני של `python:3.12-slim`, דרך `scripts/ci-run.sh`. הסקריפט מעתיק אליו את הקוד עם `docker cp` (ולא עם חיבור תיקיות, כי Jenkins עצמו רץ בקונטיינר) ומחזיר את קוד היציאה של הבדיקה. התגים ב-ECR הם `IMMUTABLE`, ולכן כל commit מקבל תמונה חדשה ואי אפשר לדרוס תמונה קיימת.
 
-עדכון ה-GitOps נעשה דרך PR ולא ישירות ל-`main`: ההגנה על `main` ב-`eventhub-gitops` נשארת במקומה, ואדם ממזג כל שינוי פריסה.
+### עדכון ה-GitOps, צעד אחרי צעד
+
+1. קורא את התג הפרוס כעת (`API_TAG`) מהקובץ `k8s/images.env` ב-`eventhub-gitops`.
+2. משווה אותו ל-commit הנוכחי עם `git diff` על `api` ו-`web`. אם הקוד של השירותים לא השתנה, מדלג: שינוי בתיעוד או בהגדרות ה-CI אינו מייצר פריסה חדשה.
+3. אחרת יוצר ענף `ci/tag-<SHA קצר>`, מעדכן את `k8s/images.env` ועושה commit ו-`push`.
+4. פותח Pull Request דרך ה-API של GitHub וממזג אותו אוטומטית (עד 5 ניסיונות), ואז מוחק את הענף.
+5. אם המיזוג נכשל, הבנייה נכשלת וה-Pull Request נשאר פתוח לטיפול ידני.
+
+ההגנה על `main` ב-`eventhub-gitops` נשארת במקומה: כל שינוי פריסה עובר Pull Request ונשמר בהיסטוריה עם מי ומתי. הטוקן `github-gitops` מוגבל למאגר `eventhub-gitops` בלבד.
 
 ## סודות ו-Credentials
 
@@ -184,5 +206,6 @@
 
 - Kubernetes ו-ArgoCD
 - עלות AWS בפועל (אחרי ההרצה המלאה)
+- אימות שחזור הגיבוי (`mongorestore` מ-S3)
 
 </div>
