@@ -249,10 +249,25 @@
 
 בדלי מופעלת שמירת גרסאות. מחיקת גיבוי ישן יוצרת סימן מחיקה והקובץ נעלם מהרשימה, אבל הגרסה הישנה נשארת מאחורי הקלעים ועולה סנטים בודדים.
 
+## שחזור מגיבוי
+
+שחזור הגיבוי נבדק בפועל מול קונטיינר זמני נקי. השלבים:
+
+1. בעזרת `aws s3 cp` מורידים את הגיבוי הרצוי מהדלי.
+2. מרימים קונטיינר `mongo:4.4` נקי בלי פורטים פתוחים.
+3. משחזרים אליו בעזרת `mongorestore` שקורא את הארכיון מהקלט.
+4. משווים את מספר המסמכים בכל אוסף למסד המקורי.
+
+    aws s3 cp s3://eventhub-backups-<account-id>/<backup-name> /tmp/restore.archive.gz --profile eventhub
+    docker run -d --name restore-test mongo:4.4
+    docker exec -i restore-test mongorestore --archive --gzip < /tmp/restore.archive.gz
+    docker exec restore-test mongo eventhub --quiet --eval 'db.getCollectionNames().forEach(function(c){print(c+": "+db[c].countDocuments({}))})'
+
+בבדיקה שבוצעה השחזור החזיר אירוע אחד וארבע הרשמות, בדיוק כמו במסד המקורי וללא כשלים. בסיום מוחקים את הקונטיינר הזמני בעזרת `docker rm -f restore-test` ואת הקובץ שהורד.
+
 ## יושלם בשלבים הבאים
 
 - הכלים `Kubernetes` וגם `ArgoCD`
 - עלות בפועל של הענן אחרי ההרצה המלאה
-- אימות שחזור הגיבוי באמצעות `mongorestore` מהדלי
 
 </div>
