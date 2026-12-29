@@ -8,7 +8,13 @@
 
 ## ארכיטקטורה
 
-    Browser --HTTP--> web (Flask, port 8085) --HTTP--> api (Flask) --> MongoDB
+<div dir="ltr">
+
+```
+Browser --HTTP--> web (Flask, port 8085) --HTTP--> api (Flask) --> MongoDB
+```
+
+</div>
 
 - השירות `web` הוא האתר, והוא נכתב בעזרת `Flask`
 - השירות `api` הוא שירות הנתונים, והוא נכתב בעזרת `Flask`
@@ -25,10 +31,16 @@
 
 נדרשים `Docker` וגם `Docker Compose` מותקנים.
 
-    git clone https://github.com/idan-asherov/eventhub-app.git
-    cd eventhub-app
-    cp .env.example .env
-    docker compose up -d --build
+<div dir="ltr">
+
+```
+git clone https://github.com/idan-asherov/eventhub-app.git
+cd eventhub-app
+cp .env.example .env
+docker compose up -d --build
+```
+
+</div>
 
 האתר זמין בכתובת `http://localhost:8085` והפורט נקבע לפי המשתנה `WEB_PORT` בקובץ הסביבה.
 
@@ -69,16 +81,28 @@
 
 התאריך נכתב בפורמט `ISO 8601` כמו בדוגמה הבאה:
 
-    2027-01-20T18:00
+<div dir="ltr">
+
+```
+2027-01-20T18:00
+```
+
+</div>
 
 ## בדיקות
 
 הבדיקות רצות בלי מסד נתונים אמיתי. בבדיקות של שירות הנתונים נעשה שימוש בספרייה `mongomock` במקום מסד אמיתי. בבדיקות של האתר שירות הנתונים מדומה.
 
-    cd api
-    python3 -m venv .venv && source .venv/bin/activate
-    pip install -r requirements-dev.txt
-    python -m pytest
+<div dir="ltr">
+
+```
+cd api
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+</div>
 
 בתיקייה `web` מריצים את אותן פקודות. מהתיקייה הראשית מריצים את בדיקות סקריפט הגיבוי בפקודה `python -m pytest scripts` שדורשת התקנה של `pytest` בלבד.
 
@@ -139,20 +163,32 @@
 
 מפתחות הגישה נשמרים רק במחשב שמריץ את הפקודות ולעולם לא בגיט. את המפתחות מגדירים בפקודה `aws configure` כפי שמופיע בשלב הראשון.
 
-    aws configure --profile eventhub
-    ssh-keygen -t ed25519 -f ~/.ssh/eventhub -C eventhub
-    cd infra/terraform
-    echo 'admin_cidr = "<YOUR_IP>/32"' > terraform.tfvars
-    terraform init
-    terraform plan -out=eventhub.tfplan
-    terraform apply eventhub.tfplan
-    cd ../ansible
-    ansible-playbook site.yml
+<div dir="ltr">
+
+```
+aws configure --profile eventhub
+ssh-keygen -t ed25519 -f ~/.ssh/eventhub -C eventhub
+cd infra/terraform
+echo 'admin_cidr = "<YOUR_IP>/32"' > terraform.tfvars
+terraform init
+terraform plan -out=eventhub.tfplan
+terraform apply eventhub.tfplan
+cd ../ansible
+ansible-playbook site.yml
+```
+
+</div>
 
 הרצה שנייה של הפקודה `ansible-playbook site.yml` אמורה להסתיים בלי שום שינוי, כלומר `changed=0` בכל שרת. בסיום העבודה מוחקים את הכול כדי לעצור את החיוב:
 
-    cd ../terraform
-    terraform destroy
+<div dir="ltr">
+
+```
+cd ../terraform
+terraform destroy
+```
+
+</div>
 
 הקבצים הבאים אינם נכנסים לגיט:
 
@@ -230,7 +266,13 @@
 
 הסקריפט `scripts/backup.py` מוציא גיבוי של מסד הנתונים ומעלה אותו לדלי האחסון. שם הקובץ כולל תאריך ושעה, כמו בדוגמה הבאה:
 
-    eventhub-YYYYmmdd-HHMMSS.archive.gz
+<div dir="ltr">
+
+```
+eventhub-YYYYmmdd-HHMMSS.archive.gz
+```
+
+</div>
 
 הסקריפט שומר רק את הגיבויים האחרונים, וברירת המחדל היא 7. הפקודה שמוציאה את הגיבוי מוגדרת במשתנה `DUMP_CMD` וכך אותו קוד עובד גם מול קונטיינר מקומי וגם בתוך הקלאסטר.
 
@@ -242,10 +284,16 @@
 
 הספרייה `boto3` לוקחת את הרשאות הגישה מהשרשרת הרגילה שלה, כלומר ממשתני סביבה או מהמשתנה `AWS_PROFILE` של המחשב. הרצה מקומית נראית כך:
 
-    AWS_PROFILE=eventhub \
-    BACKUP_BUCKET=eventhub-backups-<account-id> \
-    DUMP_CMD="docker exec eventhub-mongo-1 mongodump --db eventhub --archive --gzip" \
-    python3 scripts/backup.py
+<div dir="ltr">
+
+```
+AWS_PROFILE=eventhub \
+BACKUP_BUCKET=eventhub-backups-<account-id> \
+DUMP_CMD="docker exec eventhub-mongo-1 mongodump --db eventhub --archive --gzip" \
+python3 scripts/backup.py
+```
+
+</div>
 
 בדלי מופעלת שמירת גרסאות. מחיקת גיבוי ישן יוצרת סימן מחיקה והקובץ נעלם מהרשימה, אבל הגרסה הישנה נשארת מאחורי הקלעים ועולה סנטים בודדים.
 
@@ -258,10 +306,18 @@
 3. משחזרים אליו בעזרת `mongorestore` שקורא את הארכיון מהקלט.
 4. משווים את מספר המסמכים בכל אוסף למסד המקורי.
 
-    aws s3 cp s3://eventhub-backups-<account-id>/<backup-name> /tmp/restore.archive.gz --profile eventhub
-    docker run -d --name restore-test mongo:4.4
-    docker exec -i restore-test mongorestore --archive --gzip < /tmp/restore.archive.gz
-    docker exec restore-test mongo eventhub --quiet --eval 'db.getCollectionNames().forEach(function(c){print(c+": "+db[c].countDocuments({}))})'
+הפקודות המלאות לארבעת השלבים:
+
+<div dir="ltr">
+
+```
+aws s3 cp s3://eventhub-backups-<account-id>/<backup-name> /tmp/restore.archive.gz --profile eventhub
+docker run -d --name restore-test mongo:4.4
+docker exec -i restore-test mongorestore --archive --gzip < /tmp/restore.archive.gz
+docker exec restore-test mongo eventhub --quiet --eval 'db.getCollectionNames().forEach(function(c){print(c+": "+db[c].countDocuments({}))})'
+```
+
+</div>
 
 בבדיקה שבוצעה השחזור החזיר אירוע אחד וארבע הרשמות, בדיוק כמו במסד המקורי וללא כשלים. בסיום מוחקים את הקונטיינר הזמני בעזרת `docker rm -f restore-test` ואת הקובץ שהורד.
 
