@@ -7,6 +7,7 @@ pipeline {
     }
     environment {
         PY_IMAGE = 'python:3.12-slim'
+        TRIVY_IMAGE = 'aquasec/trivy:0.58.0'
         AWS_REGION = 'eu-central-1'
         REGISTRY = '538379554611.dkr.ecr.eu-central-1.amazonaws.com'
         GITOPS_REPO = 'idan-asherov/eventhub-gitops'
@@ -36,6 +37,18 @@ pipeline {
             steps {
                 sh 'docker build -t $REGISTRY/eventhub-api:$GIT_COMMIT api'
                 sh 'docker build -t $REGISTRY/eventhub-web:$GIT_COMMIT web'
+            }
+        }
+        stage('Scan images') {
+            steps {
+                sh '''
+                    for IMG in eventhub-api eventhub-web; do
+                        echo "=== $IMG: report (HIGH and CRITICAL, informational) ==="
+                        scripts/trivy-scan.sh $REGISTRY/$IMG:$GIT_COMMIT HIGH,CRITICAL 0
+                        echo "=== $IMG: gate (CRITICAL stops the build) ==="
+                        scripts/trivy-scan.sh $REGISTRY/$IMG:$GIT_COMMIT CRITICAL 10
+                    done
+                '''
             }
         }
         stage('Push to ECR') {
